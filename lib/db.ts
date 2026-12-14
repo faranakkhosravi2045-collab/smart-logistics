@@ -10,25 +10,29 @@ declare global {
   var __slDbPromise: Promise<PGlite> | undefined;
 }
 
-export async function getDb(): Promise<any> {
-  if (global.__slDb) return global.__slDb;
-  if (!global.__slDbPromise) {
-    global.__slDbPromise = (async () => {
+export function getDb(): Promise<any> {
+  if (globalThis.__slDb) return Promise.resolve(globalThis.__slDb);
+  if (!globalThis.__slDbPromise) {
+    globalThis.__slDbPromise = (async () => {
+      const t0 = Date.now();
       const dir = process.env.PGLITE_DIR || "./data/pgdata";
-      const dataDir = path.resolve(/* turbopackIgnore: true */ process.cwd(), dir);
-      const db = new PGlite(dataDir);
+      const dataDir = path.resolve(process.cwd(), dir);
+      console.log("[db] init start", dataDir);
+      const db = await PGlite.create(dataDir, { relaxedDurability: true });
+      console.log("[db] engine up", Date.now() - t0, "ms");
       await db.exec(SCHEMA_SQL);
       await ensureSettings(db);
       await seedIfEmpty(db);
-      global.__slDb = db;
-      console.log("[db] PostgreSQL ready at", dataDir);
+      globalThis.__slDb = db;
+      console.log("[db] ready in", Date.now() - t0, "ms");
       return db;
     })().catch((e) => {
-      global.__slDbPromise = undefined;
+      globalThis.__slDbPromise = undefined;
+      console.error("[db] init failed", e);
       throw e;
     });
   }
-  return global.__slDbPromise;
+  return globalThis.__slDbPromise;
 }
 
 export async function query<T = any>(sql: string, params: any[] = []): Promise<T[]> {
