@@ -11,3 +11,4 @@ services:
         value: /tmp/pgdata
       - key: COOKIE_SECURE
         value: "true"
+# changed
